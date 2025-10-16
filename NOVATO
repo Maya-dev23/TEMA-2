@@ -1,0 +1,264 @@
+
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Constante para o tamanho máximo da mochila (lista sequencial)
+#define MAX_ITENS 10
+// Constante para o tamanho máximo do buffer de entrada para strings
+#define MAX_NOME_LEN 30
+#define MAX_TIPO_LEN 20
+
+// Definição da struct Item
+// Agrupa os dados essenciais de um item de inventário.
+typedef struct {
+    char nome[MAX_NOME_LEN];   // Nome do item
+    char tipo[MAX_TIPO_LEN];   // Tipo do item (ex: arma, cura, munição)
+    int quantidade;            // Quantidade em estoque
+} Item;
+
+// Variável global (ou passada por referência) para o inventário
+Item mochila[MAX_ITENS]; // Vetor de structs: a lista sequencial
+int totalItens = 0;      // Contador de itens atualmente na mochila
+
+// Protótipos das funções
+void menuPrincipal();
+void limparBuffer();
+void inserirItem();
+void removerItem();
+void listarItens();
+int buscarItem(const char *nomeBusca, int *indiceEncontrado);
+
+/**
+ * @brief Limpa o buffer de entrada do teclado após a leitura de números.
+ */
+void limparBuffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+/**
+ * @brief Cadastra um novo item na mochila (lista sequencial).
+ */
+void inserirItem() {
+    // Verifica se a mochila está cheia
+    if (totalItens >= MAX_ITENS) {
+        printf("\n[ALERTA] Mochila cheia! Maximo de %d itens atingido.\n", MAX_ITENS);
+        return;
+    }
+
+    printf("\n--- Cadastro de Novo Item ---\n");
+
+    // Acessa o próximo slot disponível no vetor
+    Item *novoItem = &mochila[totalItens]; 
+
+    // 1. Leitura do Nome
+    printf("Nome do Item (max %d): ", MAX_NOME_LEN - 1);
+    if (scanf("%29s", novoItem->nome) != 1) {
+        fprintf(stderr, "Erro de leitura.\n");
+        return;
+    }
+    limparBuffer(); // Garante que o buffer esteja limpo após scanf("%s")
+
+    // 2. Leitura do Tipo
+    printf("Tipo (ex: arma, cura, municao) (max %d): ", MAX_TIPO_LEN - 1);
+    if (scanf("%19s", novoItem->tipo) != 1) {
+        fprintf(stderr, "Erro de leitura.\n");
+        return;
+    }
+    limparBuffer();
+
+    // 3. Leitura da Quantidade
+    printf("Quantidade: ");
+    if (scanf("%d", &novoItem->quantidade) != 1) {
+        fprintf(stderr, "Erro de leitura. Digite um numero inteiro.\n");
+        limparBuffer();
+        return;
+    }
+    limparBuffer();
+
+    // Incrementa o contador de itens
+    totalItens++;
+
+    printf("\n[SUCESSO] Item '%s' cadastrado na mochila (Total: %d).\n", novoItem->nome, totalItens);
+}
+
+/**
+ * @brief Remove um item da mochila com base no nome, reorganizando a lista sequencial.
+ */
+void removerItem() {
+    if (totalItens == 0) {
+        printf("\n[ALERTA] A mochila esta vazia. Nada para remover.\n");
+        return;
+    }
+
+    char nomeBusca[MAX_NOME_LEN];
+    int indiceRemover = -1;
+
+    printf("\n--- Remocao de Item ---\n");
+    printf("Digite o nome do item a ser removido: ");
+    if (scanf("%29s", nomeBusca) != 1) {
+        fprintf(stderr, "Erro de leitura.\n");
+        limparBuffer();
+        return;
+    }
+    limparBuffer();
+
+    // 1. Busca Sequencial para encontrar o índice do item
+    // A busca é realizada dentro desta função, mas poderia chamar buscarItem().
+    for (int i = 0; i < totalItens; i++) {
+        // Usa strcmp para comparar strings (case sensitive)
+        if (strcmp(mochila[i].nome, nomeBusca) == 0) {
+            indiceRemover = i;
+            break; // Item encontrado, sai do laço
+        }
+    }
+
+    if (indiceRemover == -1) {
+        printf("\n[ALERTA] Item '%s' nao encontrado na mochila.\n", nomeBusca);
+        return;
+    }
+
+    // 2. Remoção e Reorganização da Lista Sequencial
+    printf("[SUCESSO] Item '%s' encontrado no indice %d. Removendo...\n", mochila[indiceRemover].nome, indiceRemover);
+
+    // Desloca todos os elementos à direita do item removido para a esquerda (sobrepondo-o)
+    for (int i = indiceRemover; i < totalItens - 1; i++) {
+        mochila[i] = mochila[i + 1]; // Copia a struct (Item) inteira
+    }
+
+    // Decrementa o contador de itens
+    totalItens--;
+
+    printf("[SUCESSO] Item removido e mochila reorganizada (Total: %d).\n", totalItens);
+}
+
+/**
+ * @brief Lista todos os itens atualmente armazenados na mochila.
+ */
+void listarItens() {
+    printf("\n===========================================\n");
+    printf("          ITENS NA MOCHILA (%d/%d)          \n", totalItens, MAX_ITENS);
+    printf("===========================================\n");
+
+    if (totalItens == 0) {
+        printf("A mochila esta vazia.\n");
+        printf("===========================================\n");
+        return;
+    }
+
+    // Laço for para percorrer a lista sequencial
+    for (int i = 0; i < totalItens; i++) {
+        printf("Slot [%d]:\n", i + 1);
+        printf("  Nome: %s\n", mochila[i].nome);
+        printf("  Tipo: %s\n", mochila[i].tipo);
+        printf("  Quantidade: %d\n", mochila[i].quantidade);
+        printf("-------------------------------------------\n");
+    }
+}
+
+/**
+ * @brief Implementa a busca sequencial por nome de item.
+ * @param nomeBusca O nome do item a ser procurado.
+ * @param indiceEncontrado Ponteiro para armazenar o índice (slot) onde o item foi encontrado.
+ * @return 1 se o item for encontrado, 0 caso contrário.
+ */
+int buscarItem(const char *nomeBusca, int *indiceEncontrado) {
+    // Laço for para percorrer linearmente o vetor do início ao fim
+    for (int i = 0; i < totalItens; i++) {
+        if (strcmp(mochila[i].nome, nomeBusca) == 0) {
+            *indiceEncontrado = i; // Armazena o índice por referência
+            return 1;              // Item encontrado
+        }
+    }
+    
+    *indiceEncontrado = -1; // Item não encontrado
+    return 0;
+}
+
+/**
+ * @brief Interface para o usuário buscar um item.
+ */
+void buscarItemInterface() {
+    char nomeBusca[MAX_NOME_LEN];
+    int indice = -1;
+    
+    printf("\n--- Busca de Item ---\n");
+    printf("Digite o nome do item a ser buscado: ");
+    if (scanf("%29s", nomeBusca) != 1) {
+        fprintf(stderr, "Erro de leitura.\n");
+        limparBuffer();
+        return;
+    }
+    limparBuffer();
+
+    // Chamada da função de busca sequencial
+    if (buscarItem(nomeBusca, &indice)) {
+        printf("\n[SUCESSO] Item '%s' encontrado no Slot [%d]!\n", nomeBusca, indice + 1);
+        printf("--- Detalhes ---\n");
+        printf("  Nome: %s\n", mochila[indice].nome);
+        printf("  Tipo: %s\n", mochila[indice].tipo);
+        printf("  Quantidade: %d\n", mochila[indice].quantidade);
+    } else {
+        printf("\n[ALERTA] Item '%s' nao encontrado na mochila.\n", nomeBusca);
+    }
+}
+
+/**
+ * @brief Exibe o menu principal e processa as escolhas do usuário.
+ */
+void menuPrincipal() {
+    int opcao;
+
+    do {
+        printf("\n\n======== MOCHILA VIRTUAL (INVENTARIO) ========\n");
+        printf("1. Inserir Item (Coletar Loot)\n");
+        printf("2. Remover Item (Descartar)\n");
+        printf("3. Listar Todos os Itens\n");
+        printf("4. Buscar Item por Nome\n");
+        printf("0. Sair do Jogo\n");
+        printf("==============================================\n");
+        printf("Escolha uma opcao: ");
+
+        if (scanf("%d", &opcao) != 1) {
+            fprintf(stderr, "Entrada invalida. Tente novamente.\n");
+            limparBuffer();
+            opcao = -1; // Força repetição do loop
+            continue;
+        }
+        limparBuffer();
+
+        switch (opcao) {
+            case 1:
+                inserirItem();
+                listarItens(); // Requisito: Listar após cada operação
+                break;
+            case 2:
+                removerItem();
+                listarItens(); // Requisito: Listar após cada operação
+                break;
+            case 3:
+                listarItens();
+                break;
+            case 4:
+                buscarItemInterface();
+                // Não lista todos os itens, pois a busca é apenas uma consulta.
+                break;
+            case 0:
+                printf("\nSaindo do sistema de inventario. Boa sorte na missao!\n");
+                break;
+            default:
+                printf("\nOpcao invalida. Digite um numero de 0 a 4.\n");
+                break;
+        }
+    } while (opcao != 0);
+}
+
+int main() {
+    // Inicia o sistema principal
+    menuPrincipal();
+    return 0;
+}
+```

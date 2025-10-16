@@ -1,0 +1,526 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h> // Para medir tempo, embora a contagem de comparações seja o foco principal
+
+// --- Constantes ---
+#define MAX_ITENS 10
+#define MAX_NOME_LEN 30
+#define MAX_TIPO_LEN 20
+
+// --- Contadores Globais para Comparação de Desempenho ---
+// Inicializados em 0
+long long comparacoesBuscaSequencial = 0;
+long long comparacoesBuscaBinaria = 0;
+
+
+// --- 1. Definição das Structs ---
+
+// Struct Item: Dados do objeto
+typedef struct {
+    char nome[MAX_NOME_LEN];
+    char tipo[MAX_TIPO_LEN];
+    int quantidade;
+} Item;
+
+// Struct No: Estrutura para Lista Encadeada
+typedef struct No {
+    Item dados;
+    struct No *proximo;
+} No;
+
+
+// --- Estrutura 1: Mochila com Vetor (Lista Sequencial) ---
+
+Item mochilaVetor[MAX_ITENS];
+int totalItensVetor = 0;
+
+// Protótipos das funções do Vetor
+void limparBuffer();
+void exibirItem(const Item *item);
+void inserirItemVetor(const Item *novoItem);
+void removerItemVetor(const char *nomeRemover);
+void listarItensVetor();
+void ordenarVetor();
+int buscarSequencialVetor(const char *nomeBusca, int *indiceEncontrado);
+int buscarBinariaVetor(const char *nomeBusca, int *indiceEncontrado);
+
+
+// --- Estrutura 2: Mochila com Lista Encadeada ---
+
+No *cabeca = NULL; // Ponteiro para o início da lista
+
+// Protótipos das funções da Lista Encadeada
+void inserirItemLista(const Item *novoItem);
+void removerItemLista(const char *nomeRemover);
+void listarItensLista();
+int buscarSequencialLista(const char *nomeBusca, int *indiceEncontrado);
+void liberarLista();
+
+
+// --- Funções Auxiliares Comuns ---
+
+/**
+ * @brief Limpa o buffer de entrada do teclado.
+ */
+void limparBuffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+/**
+ * @brief Exibe os dados de um item.
+ */
+void exibirItem(const Item *item) {
+    if (item == NULL) return;
+    printf("  Nome: %s\n", item->nome);
+    printf("  Tipo: %s\n", item->tipo);
+    printf("  Quantidade: %d\n", item->quantidade);
+}
+
+/**
+ * @brief Solicita os dados do item ao usuário.
+ * @return Struct Item preenchida.
+ */
+Item lerItem() {
+    Item item;
+    printf("  Nome do Item (max %d): ", MAX_NOME_LEN - 1);
+    scanf("%29s", item.nome);
+    limparBuffer();
+
+    printf("  Tipo (ex: arma, cura, municao) (max %d): ", MAX_TIPO_LEN - 1);
+    scanf("%19s", item.tipo);
+    limparBuffer();
+
+    printf("  Quantidade: ");
+    while (scanf("%d", &item.quantidade) != 1) {
+        printf("Entrada invalida. Digite um numero inteiro: ");
+        limparBuffer();
+    }
+    limparBuffer();
+    return item;
+}
+
+
+// =========================================================
+// === IMPLEMENTAÇÕES PARA MOCHILA COM VETOR (SEQUENCIAL) ==
+// =========================================================
+
+/**
+ * @brief Insere um novo item no final do vetor.
+ */
+void inserirItemVetor(const Item *novoItem) {
+    if (totalItensVetor >= MAX_ITENS) {
+        printf("\n[ALERTA] Mochila cheia! (Vetor)\n");
+        return;
+    }
+    mochilaVetor[totalItensVetor] = *novoItem; // Cópia da struct
+    totalItensVetor++;
+    printf("\n[SUCESSO] Item '%s' inserido no vetor.\n", novoItem->nome);
+}
+
+/**
+ * @brief Remove um item do vetor por nome e reorganiza.
+ */
+void removerItemVetor(const char *nomeRemover) {
+    if (totalItensVetor == 0) {
+        printf("\n[ALERTA] Mochila vazia.\n");
+        return;
+    }
+    
+    int indiceRemover = -1;
+    for (int i = 0; i < totalItensVetor; i++) {
+        if (strcmp(mochilaVetor[i].nome, nomeRemover) == 0) {
+            indiceRemover = i;
+            break;
+        }
+    }
+
+    if (indiceRemover == -1) {
+        printf("\n[ALERTA] Item '%s' nao encontrado no vetor.\n", nomeRemover);
+        return;
+    }
+
+    // Deslocamento (reorganização da lista sequencial)
+    for (int i = indiceRemover; i < totalItensVetor - 1; i++) {
+        mochilaVetor[i] = mochilaVetor[i + 1];
+    }
+    totalItensVetor--;
+    printf("\n[SUCESSO] Item '%s' removido do vetor.\n", nomeRemover);
+}
+
+/**
+ * @brief Lista todos os itens do vetor.
+ */
+void listarItensVetor() {
+    printf("\n--- ITENS NA MOCHILA (VETOR) ---\n");
+    if (totalItensVetor == 0) {
+        printf("A mochila esta vazia.\n");
+        return;
+    }
+    for (int i = 0; i < totalItensVetor; i++) {
+        printf("Slot [%d]:\n", i + 1);
+        exibirItem(&mochilaVetor[i]);
+        printf("-------------------------------\n");
+    }
+}
+
+/**
+ * @brief Ordena o vetor de itens por nome (Bubble Sort).
+ */
+void ordenarVetor() {
+    if (totalItensVetor <= 1) return;
+    
+    Item temp;
+    for (int i = 0; i < totalItensVetor - 1; i++) {
+        for (int j = 0; j < totalItensVetor - i - 1; j++) {
+            // Compara os nomes alfabeticamente
+            if (strcmp(mochilaVetor[j].nome, mochilaVetor[j + 1].nome) > 0) {
+                // Troca os itens
+                temp = mochilaVetor[j];
+                mochilaVetor[j] = mochilaVetor[j + 1];
+                mochilaVetor[j + 1] = temp;
+            }
+        }
+    }
+    printf("\n[SUCESSO] Vetor ordenado por nome.\n");
+}
+
+/**
+ * @brief Busca sequencial por nome no vetor.
+ * @return 1 se encontrado, 0 caso contrário.
+ */
+int buscarSequencialVetor(const char *nomeBusca, int *indiceEncontrado) {
+    comparacoesBuscaSequencial = 0; // Reseta o contador
+
+    for (int i = 0; i < totalItensVetor; i++) {
+        comparacoesBuscaSequencial++;
+        if (strcmp(mochilaVetor[i].nome, nomeBusca) == 0) {
+            *indiceEncontrado = i;
+            return 1;
+        }
+    }
+    *indiceEncontrado = -1;
+    return 0;
+}
+
+/**
+ * @brief Busca binária por nome no vetor (requer vetor ordenado).
+ * @return 1 se encontrado, 0 caso contrário.
+ */
+int buscarBinariaVetor(const char *nomeBusca, int *indiceEncontrado) {
+    comparacoesBuscaBinaria = 0; // Reseta o contador
+    
+    int inicio = 0;
+    int fim = totalItensVetor - 1;
+    
+    while (inicio <= fim) {
+        int meio = inicio + (fim - inicio) / 2;
+        int resultado = strcmp(mochilaVetor[meio].nome, nomeBusca);
+        comparacoesBuscaBinaria++;
+
+        if (resultado == 0) {
+            *indiceEncontrado = meio;
+            return 1; // Item encontrado
+        } else if (resultado < 0) {
+            inicio = meio + 1; // Busca na metade direita
+        } else {
+            fim = meio - 1; // Busca na metade esquerda
+        }
+    }
+    
+    *indiceEncontrado = -1;
+    return 0; // Item não encontrado
+}
+
+
+// =========================================================
+// === IMPLEMENTAÇÕES PARA MOCHILA COM LISTA ENCADEADA =====
+// =========================================================
+
+/**
+ * @brief Insere um novo item no início da lista encadeada.
+ */
+void inserirItemLista(const Item *novoItem) {
+    No *novoNo = (No*)malloc(sizeof(No));
+    if (novoNo == NULL) {
+        printf("\n[ERRO] Falha na alocacao de memoria para o item (Lista Enc.).\n");
+        return;
+    }
+    
+    novoNo->dados = *novoItem; // Copia os dados do item
+    novoNo->proximo = cabeca;  // O novo nó aponta para a antiga cabeça
+    cabeca = novoNo;           // O novo nó se torna a cabeça
+    
+    printf("\n[SUCESSO] Item '%s' inserido na Lista Encadeada.\n", novoItem->nome);
+}
+
+/**
+ * @brief Remove um item da lista encadeada por nome.
+ */
+void removerItemLista(const char *nomeRemover) {
+    No *atual = cabeca;
+    No *anterior = NULL;
+
+    // Percorre a lista até encontrar o nó ou o fim
+    while (atual != NULL && strcmp(atual->dados.nome, nomeRemover) != 0) {
+        anterior = atual;
+        atual = atual->proximo;
+    }
+
+    if (atual == NULL) {
+        printf("\n[ALERTA] Item '%s' nao encontrado na Lista Encadeada.\n", nomeRemover);
+        return;
+    }
+
+    // Se o nó a ser removido for a cabeça
+    if (anterior == NULL) {
+        cabeca = atual->proximo;
+    } else {
+        // Ignora o nó atual, ligando o anterior ao próximo
+        anterior->proximo = atual->proximo;
+    }
+
+    free(atual); // Libera a memória do nó removido
+    printf("\n[SUCESSO] Item '%s' removido da Lista Encadeada.\n", nomeRemover);
+}
+
+/**
+ * @brief Lista todos os itens da lista encadeada.
+ */
+void listarItensLista() {
+    printf("\n--- ITENS NA MOCHILA (LISTA ENCADEADA) ---\n");
+    if (cabeca == NULL) {
+        printf("A mochila esta vazia.\n");
+        return;
+    }
+    
+    No *atual = cabeca;
+    int slot = 1;
+    
+    // Percorre a lista até o último nó (onde o próximo é NULL)
+    while (atual != NULL) {
+        printf("Slot [%d]:\n", slot++);
+        exibirItem(&(atual->dados));
+        printf("------------------------------------------\n");
+        atual = atual->proximo;
+    }
+}
+
+/**
+ * @brief Busca sequencial por nome na lista encadeada.
+ * @return 1 se encontrado, 0 caso contrário.
+ */
+int buscarSequencialLista(const char *nomeBusca, int *indiceEncontrado) {
+    comparacoesBuscaSequencial = 0; // Reseta o contador
+
+    No *atual = cabeca;
+    int indice = 0;
+    
+    while (atual != NULL) {
+        comparacoesBuscaSequencial++;
+        if (strcmp(atual->dados.nome, nomeBusca) == 0) {
+            *indiceEncontrado = indice;
+            return 1; // Item encontrado
+        }
+        atual = atual->proximo;
+        indice++;
+    }
+    
+    *indiceEncontrado = -1;
+    return 0; // Item não encontrado
+}
+
+/**
+ * @brief Libera toda a memória alocada dinamicamente para a lista encadeada.
+ */
+void liberarLista() {
+    No *atual = cabeca;
+    No *proximo;
+    
+    while (atual != NULL) {
+        proximo = atual->proximo;
+        free(atual);
+        atual = proximo;
+    }
+    cabeca = NULL;
+    printf("\n[INFO] Memória da Lista Encadeada liberada.\n");
+}
+
+
+// --- Funções de Menu ---
+
+void menuVetor() {
+    int opcao;
+    char nome[MAX_NOME_LEN];
+    Item novoItem;
+    int indice = -1;
+
+    do {
+        printf("\n== MOCHILA VETOR (Sequencial) ==\n");
+        printf("1. Inserir Item\n");
+        printf("2. Remover Item\n");
+        printf("3. Listar Itens\n");
+        printf("4. Ordenar Itens (Bubble Sort)\n");
+        printf("5. Buscar Item Sequencial\n");
+        printf("6. Buscar Item Binaria\n");
+        printf("0. Voltar ao Menu Principal\n");
+        printf("Escolha uma opcao: ");
+
+        if (scanf("%d", &opcao) != 1) { limparBuffer(); continue; }
+        limparBuffer();
+
+        switch (opcao) {
+            case 1:
+                printf("\n--- Inserir Item no Vetor ---\n");
+                novoItem = lerItem();
+                inserirItemVetor(&novoItem);
+                break;
+            case 2:
+                printf("\n--- Remover Item do Vetor ---\n");
+                printf("Digite o nome do item para remover: ");
+                scanf("%29s", nome);
+                limparBuffer();
+                removerItemVetor(nome);
+                break;
+            case 3:
+                listarItensVetor();
+                break;
+            case 4:
+                ordenarVetor();
+                listarItensVetor();
+                break;
+            case 5:
+                printf("\n--- Busca Sequencial no Vetor ---\n");
+                printf("Digite o nome do item para buscar: ");
+                scanf("%29s", nome);
+                limparBuffer();
+                if (buscarSequencialVetor(nome, &indice)) {
+                    printf("\n[RESULTADO] Item encontrado no Slot [%d].\n", indice + 1);
+                    exibirItem(&mochilaVetor[indice]);
+                } else {
+                    printf("\n[RESULTADO] Item nao encontrado.\n");
+                }
+                printf("Comparações realizadas: %lld\n", comparacoesBuscaSequencial);
+                break;
+            case 6:
+                printf("\n--- Busca Binária no Vetor ---\n");
+                ordenarVetor(); // Garante que esteja ordenado
+                printf("Digite o nome do item para buscar: ");
+                scanf("%29s", nome);
+                limparBuffer();
+                if (buscarBinariaVetor(nome, &indice)) {
+                    printf("\n[RESULTADO] Item encontrado no Slot [%d].\n", indice + 1);
+                    exibirItem(&mochilaVetor[indice]);
+                } else {
+                    printf("\n[RESULTADO] Item nao encontrado.\n");
+                }
+                printf("Comparações realizadas: %lld\n", comparacoesBuscaBinaria);
+                break;
+            case 0:
+                break;
+            default:
+                printf("\nOpcao invalida.\n");
+        }
+    } while (opcao != 0);
+}
+
+void menuLista() {
+    int opcao;
+    char nome[MAX_NOME_LEN];
+    Item novoItem;
+    int indice = -1;
+
+    do {
+        printf("\n== MOCHILA LISTA ENCADEADA ==\n");
+        printf("1. Inserir Item (no inicio)\n");
+        printf("2. Remover Item\n");
+        printf("3. Listar Itens\n");
+        printf("4. Buscar Item Sequencial\n");
+        printf("0. Voltar ao Menu Principal\n");
+        printf("Escolha uma opcao: ");
+
+        if (scanf("%d", &opcao) != 1) { limparBuffer(); continue; }
+        limparBuffer();
+
+        switch (opcao) {
+            case 1:
+                printf("\n--- Inserir Item na Lista ---\n");
+                novoItem = lerItem();
+                inserirItemLista(&novoItem);
+                break;
+            case 2:
+                printf("\n--- Remover Item da Lista ---\n");
+                printf("Digite o nome do item para remover: ");
+                scanf("%29s", nome);
+                limparBuffer();
+                removerItemLista(nome);
+                break;
+            case 3:
+                listarItensLista();
+                break;
+            case 4:
+                printf("\n--- Busca Sequencial na Lista ---\n");
+                printf("Digite o nome do item para buscar: ");
+                scanf("%29s", nome);
+                limparBuffer();
+                if (buscarSequencialLista(nome, &indice)) {
+                    printf("\n[RESULTADO] Item encontrado no Slot [%d].\n", indice + 1);
+                    // A exibição requer percorrer a lista novamente ou ajustar a função.
+                    // Para simplificar, exibimos os dados encontrados pela busca:
+                    printf("Comparações realizadas: %lld\n", comparacoesBuscaSequencial);
+                } else {
+                    printf("\n[RESULTADO] Item nao encontrado.\n");
+                    printf("Comparações realizadas: %lld\n", comparacoesBuscaSequencial);
+                }
+                break;
+            case 0:
+                break;
+            default:
+                printf("\nOpcao invalida.\n");
+        }
+    } while (opcao != 0);
+}
+
+void menuPrincipal() {
+    int opcao;
+
+    do {
+        printf("\n\n======== DESAFIO ESTRUTURAS DE DADOS ========\n");
+        printf("1. Gerenciar Mochila - VETOR (Lista Sequencial)\n");
+        printf("2. Gerenciar Mochila - LISTA ENCADEADA (Dinamica)\n");
+        printf("0. Sair do Jogo e Liberar Memoria\n");
+        printf("==============================================\n");
+        printf("Escolha uma opcao: ");
+
+        if (scanf("%d", &opcao) != 1) {
+            limparBuffer();
+            opcao = -1;
+            continue;
+        }
+        limparBuffer();
+
+        switch (opcao) {
+            case 1:
+                menuVetor();
+                break;
+            case 2:
+                menuLista();
+                break;
+            case 0:
+                liberarLista();
+                printf("\n[INFO] Saindo do sistema. Adeus!\n");
+                break;
+            default:
+                printf("\nOpcao invalida.\n");
+                break;
+        }
+    } while (opcao != 0);
+}
+
+int main() {
+    // Inicialização da semente de números aleatórios (se necessário, embora não seja o foco)
+    srand(time(NULL)); 
+    menuPrincipal();
+    return 0;
+}
